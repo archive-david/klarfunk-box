@@ -684,6 +684,10 @@ class MpvAudioPlayer:
     def stop(self) -> None:
         """Stop all playback and cancel pending operations."""
         self._cancel.set()
+        # Wake a worker that waits for a channel announcement to end, so it sees
+        # the cancel now. Otherwise a channel switch during an announcement waits
+        # for the controller's join timeout before the new channel starts.
+        self._stream_started.set()
         with self._lock:
             self._stop_internal()
 
