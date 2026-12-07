@@ -311,6 +311,33 @@ class TestStop:
         player.stop()
         mock_mpv.terminate.assert_called()
 
+    def test_ends_wait_for_announcement_at_once(
+        self,
+        make_player: MakePlayerFixture,
+        audio_files: dict[str, Path],
+        mocker: MockerFixture,
+    ) -> None:
+        """A channel switch must not wait for the old announcement to time out."""
+        mocker.patch("src.audio.mpv.MPV", side_effect=FakeMpvPlayer)
+        player = make_player()
+        results: list[bool] = []
+        worker = Thread(
+            target=lambda: results.append(
+                player.play_announcement_with_stream_preload(
+                    audio_files["channel_1"], "http://example.com/stream"
+                )
+            ),
+            daemon=True,
+        )
+        worker.start()
+        assert wait_until(lambda: player._player is not None)
+
+        player.stop()
+        worker.join(timeout=1.0)
+
+        assert not worker.is_alive()
+        assert results == [False]
+
 
 class BlockingReadMpvPlayer(FakeMpvPlayer):
     def __init__(self) -> None:
